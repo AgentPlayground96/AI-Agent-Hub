@@ -59,23 +59,34 @@ export default function AgentPanel({ agents, selectedItem, onSelectAgent }: Agen
             >
               <div className="flex items-start gap-2.5">
                 <div className="relative shrink-0">
-                  <div
+                  {isActive && (
+                    <motion.div
+                      className="absolute inset-0 rounded-full"
+                      style={{ backgroundColor: agent.color + '10' }}
+                      animate={{ scale: [1, 1.6, 1], opacity: [0.5, 0, 0.5] }}
+                      transition={{ duration: 2, repeat: Infinity }}
+                    />
+                  )}
+                  <motion.div
                     className={`w-8 h-8 rounded-full flex items-center justify-center border transition-all duration-500 ${
                       isActive ? agent.glowClass : ''
                     }`}
                     style={{
-                      backgroundColor: agent.color + '15',
-                      borderColor: isActive ? agent.color + '60' : agent.color + '25',
+                      backgroundColor: isActive ? agent.color + '25' : agent.color + '10',
+                      borderColor: isActive ? agent.color + '70' : agent.color + '20',
+                      boxShadow: isActive ? `0 0 16px ${agent.color}40` : 'none',
                     }}
+                    animate={!isActive ? { scale: [1, 1.03, 1] } : {}}
+                    transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
                   >
                     <Icon className="w-3.5 h-3.5" style={{ color: agent.color }} />
-                  </div>
+                  </motion.div>
                   {isActive && (
                     <motion.div
                       className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-card"
-                      style={{ backgroundColor: agent.color }}
-                      animate={{ scale: [1, 1.3, 1] }}
-                      transition={{ duration: 1.5, repeat: Infinity }}
+                      style={{ backgroundColor: agent.color, boxShadow: `0 0 6px ${agent.color}` }}
+                      animate={{ scale: [1, 1.4, 1] }}
+                      transition={{ duration: 1, repeat: Infinity }}
                     />
                   )}
                 </div>
