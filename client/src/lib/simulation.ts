@@ -300,7 +300,9 @@ export function useSimulation() {
       }
 
       const step = steps[stepIndexRef.current];
-      const delay = step.delay / speedRef.current;
+      const hasRoomChange = step.agentUpdates?.some(u => u.currentRoom !== undefined);
+      const baseDelay = hasRoomChange ? Math.max(step.delay, 3800) : step.delay;
+      const delay = baseDelay / speedRef.current;
 
       const timeout = setTimeout(() => {
         executeStep(step);

@@ -131,7 +131,8 @@ function ServerRack({ x, y, color }: { x: number; y: number; color: string }) {
         <g key={i}>
           <rect x={x + 3} y={y + 4 + i * 12} width={30} height={9} rx={1} fill="#0f172a" stroke={color + '15'} strokeWidth={0.3} />
           <motion.circle
-            cx={x + 28} cy={y + 8 + i * 12} r={1.5}
+            cx={x + 28} cy={y + 8 + i * 12}
+            r={1.5}
             fill={color}
             animate={{ opacity: [0.3, 1, 0.3] }}
             transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.3 }}
@@ -327,7 +328,7 @@ function HumanCharacter({
   return (
     <motion.g
       animate={{ x: fx, y: fy }}
-      transition={{ type: 'spring', stiffness: 30, damping: 10, mass: 1.5 }}
+      transition={{ type: 'tween', duration: 3.5, ease: [0.25, 0.1, 0.25, 1] }}
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       className="cursor-pointer"
       data-testid={`avatar-agent-${agent.id}`}
@@ -347,51 +348,64 @@ function HumanCharacter({
 
       <ellipse cx={0} cy={22} rx={10} ry={4} fill="rgba(0,0,0,0.2)" />
 
-      <motion.g animate={isMoving ? { y: [0, -2, 0, -2, 0] } : { y: 0 }} transition={isMoving ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut' } : {}}>
-        <motion.g animate={isMoving ? { rotate: [-8, 8, -8] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '16px' }}>
-          <rect x={-10} y={13} width={4} height={8} rx={1.5} fill={agent.color + 'cc'} />
+      <motion.g
+        animate={isMoving ? { y: [0, -1.5, 0, -1.5, 0] } : { y: 0 }}
+        transition={isMoving ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } : {}}
+      >
+        <motion.g
+          animate={isMoving ? { x: [-0.5, 0.5, -0.5] } : { x: 0 }}
+          transition={isMoving ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } : {}}
+        >
+          <motion.g animate={isMoving ? { rotate: [-20, 20, -20] } : { rotate: 0 }} transition={isMoving ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } : {}} style={{ originX: '-8px', originY: '13px' }}>
+            <rect x={-10} y={13} width={4} height={9} rx={1.5} fill={agent.color + 'cc'} />
+            <circle cx={-8} cy={22} r={2} fill={agent.color + '90'} />
+          </motion.g>
+          <motion.g animate={isMoving ? { rotate: [20, -20, 20] } : { rotate: 0 }} transition={isMoving ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } : {}} style={{ originX: '8px', originY: '13px' }}>
+            <rect x={6} y={13} width={4} height={9} rx={1.5} fill={agent.color + 'cc'} />
+            <circle cx={8} cy={22} r={2} fill={agent.color + '90'} />
+          </motion.g>
+
+          <motion.g animate={isMoving ? { rotate: [15, -15, 15] } : { rotate: 0 }} transition={isMoving ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } : {}} style={{ originX: '-2px', originY: '14px' }}>
+            <rect x={-4} y={14} width={3.5} height={10} rx={1.5} fill={agent.color} />
+            <circle cx={-2.5} cy={24} r={2.2} fill={agent.color + 'aa'} />
+          </motion.g>
+          <motion.g animate={isMoving ? { rotate: [-15, 15, -15] } : { rotate: 0 }} transition={isMoving ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } : {}} style={{ originX: '2px', originY: '14px' }}>
+            <rect x={0.5} y={14} width={3.5} height={10} rx={1.5} fill={agent.color} />
+            <circle cx={2.5} cy={24} r={2.2} fill={agent.color + 'aa'} />
+          </motion.g>
+
+          <rect x={-5} y={2} width={10} height={14} rx={3} fill={agent.color} />
+          <rect x={-4} y={3} width={8} height={5} rx={1} fill={agent.color} opacity={0.7} />
+
+          <circle cx={0} cy={-3} r={6} fill={skinTone} />
+          <ellipse cx={0} cy={-7} rx={6.5} ry={4} fill={hairColor} />
+          {agent.id === 'nova' && <rect x={-5} y={-9} width={10} height={3} rx={1} fill={hairColor} />}
+          {agent.id === 'atlas' && (
+            <>
+              <rect x={-6} y={-10} width={12} height={4} rx={2} fill={hairColor} />
+              <rect x={-6.5} y={-8} width={3} height={6} rx={1} fill={hairColor} />
+              <rect x={3.5} y={-8} width={3} height={6} rx={1} fill={hairColor} />
+            </>
+          )}
+          {agent.id === 'sentinel' && <rect x={-7} y={-10} width={14} height={3} rx={1.5} fill={hairColor} />}
+
+          <circle cx={-2} cy={-3} r={0.8} fill="#1e293b" />
+          <circle cx={2} cy={-3} r={0.8} fill="#1e293b" />
+          {agent.status !== 'error' && <line x1={-1} y1={0} x2={1} y2={0} stroke="#1e293b" strokeWidth={0.6} strokeLinecap="round" />}
+          {agent.status === 'error' && <path d="M-1.5 1 L0 0 L1.5 1" stroke="#ef4444" strokeWidth={0.6} fill="none" strokeLinecap="round" />}
+
+          {isActive && (
+            <motion.circle
+              cx={0} cy={-3}
+              fill="none"
+              stroke={agent.color + '20'}
+              strokeWidth={0.5}
+              initial={{ r: 10 }}
+              animate={{ r: [10, 16, 10], opacity: [0.3, 0, 0.3] }}
+              transition={{ duration: 2, repeat: Infinity }}
+            />
+          )}
         </motion.g>
-        <motion.g animate={isMoving ? { rotate: [8, -8, 8] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '16px' }}>
-          <rect x={6} y={13} width={4} height={8} rx={1.5} fill={agent.color + 'cc'} />
-        </motion.g>
-
-        <motion.g animate={isMoving ? { rotate: [6, -6, 6] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '10px' }}>
-          <rect x={-4} y={14} width={3.5} height={9} rx={1.5} fill={agent.color} />
-        </motion.g>
-        <motion.g animate={isMoving ? { rotate: [-6, 6, -6] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '10px' }}>
-          <rect x={0.5} y={14} width={3.5} height={9} rx={1.5} fill={agent.color} />
-        </motion.g>
-
-        <rect x={-5} y={2} width={10} height={14} rx={3} fill={agent.color} />
-        <rect x={-4} y={3} width={8} height={5} rx={1} fill={agent.color} opacity={0.7} />
-
-        <circle cx={0} cy={-3} r={6} fill={skinTone} />
-        <ellipse cx={0} cy={-7} rx={6.5} ry={4} fill={hairColor} />
-        {agent.id === 'nova' && <rect x={-5} y={-9} width={10} height={3} rx={1} fill={hairColor} />}
-        {agent.id === 'atlas' && (
-          <>
-            <rect x={-6} y={-10} width={12} height={4} rx={2} fill={hairColor} />
-            <rect x={-6.5} y={-8} width={3} height={6} rx={1} fill={hairColor} />
-            <rect x={3.5} y={-8} width={3} height={6} rx={1} fill={hairColor} />
-          </>
-        )}
-        {agent.id === 'sentinel' && <rect x={-7} y={-10} width={14} height={3} rx={1.5} fill={hairColor} />}
-
-        <circle cx={-2} cy={-3} r={0.8} fill="#1e293b" />
-        <circle cx={2} cy={-3} r={0.8} fill="#1e293b" />
-        {agent.status !== 'error' && <line x1={-1} y1={0} x2={1} y2={0} stroke="#1e293b" strokeWidth={0.6} strokeLinecap="round" />}
-        {agent.status === 'error' && <path d="M-1.5 1 L0 0 L1.5 1" stroke="#ef4444" strokeWidth={0.6} fill="none" strokeLinecap="round" />}
-
-        {isActive && (
-          <motion.circle
-            cx={0} cy={-3} r={12}
-            fill="none"
-            stroke={agent.color + '20'}
-            strokeWidth={0.5}
-            animate={{ r: [10, 16, 10], opacity: [0.3, 0, 0.3] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          />
-        )}
       </motion.g>
 
       <text x={0} y={30} textAnchor="middle" fontSize={7} fontWeight="600" fill={agent.color} className="select-none">
@@ -507,7 +521,7 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
     });
     if (newMoving.size > 0) {
       setMovingAgents(newMoving);
-      const timer = setTimeout(() => setMovingAgents(new Set()), 2000);
+      const timer = setTimeout(() => setMovingAgents(new Set()), 4000);
       return () => clearTimeout(timer);
     }
   }, [agents]);
