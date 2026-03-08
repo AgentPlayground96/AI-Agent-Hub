@@ -1,7 +1,40 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Monitor } from 'lucide-react';
+import { Monitor, Pencil, X, RotateCcw, Armchair, Flower2, BookOpen, Server, PresentationIcon, MonitorSmartphone } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type { Agent, SelectedItem, RoomType } from '@/lib/types';
+
+interface CustomFurniture {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  color: string;
+}
+
+const FURNITURE_TYPES = [
+  { type: 'desk', label: 'Desk', icon: MonitorSmartphone },
+  { type: 'chair', label: 'Chair', icon: Armchair },
+  { type: 'plant', label: 'Plant', icon: Flower2 },
+  { type: 'bookshelf', label: 'Bookshelf', icon: BookOpen },
+  { type: 'server', label: 'Server Rack', icon: Server },
+  { type: 'whiteboard', label: 'Whiteboard', icon: PresentationIcon },
+  { type: 'monitor', label: 'Monitor', icon: Monitor },
+];
+
+const STORAGE_KEY = 'room-map-custom-furniture';
+
+function loadCustomFurniture(): CustomFurniture[] {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return [];
+}
+
+function saveCustomFurniture(items: CustomFurniture[]) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+}
 
 interface RoomMapProps {
   agents: Agent[];
@@ -493,11 +526,64 @@ function HumanCharacter({
   );
 }
 
+function PlacedFurniture({ item, editMode, onDelete }: { item: CustomFurniture; editMode: boolean; onDelete: () => void }) {
+  const [hovered, setHovered] = useState(false);
+
+  const renderFurniture = () => {
+    const { type, x, y, color } = item;
+    switch (type) {
+      case 'desk':
+        return <Desk x={x - 40} y={y - 15} w={80} h={30} color={color} facing="down" />;
+      case 'chair':
+        return <OfficeChair x={x} y={y} color={color} />;
+      case 'plant':
+        return <Plant x={x} y={y} />;
+      case 'bookshelf':
+        return <Bookshelf x={x - 25} y={y - 30} color={color} />;
+      case 'server':
+        return <ServerRack x={x - 18} y={y - 32} color={color} />;
+      case 'whiteboard':
+        return <Whiteboard x={x - 30} y={y - 20} color={color} />;
+      case 'monitor':
+        return <ScreenMonitor x={x - 10} y={y - 7} w={20} h={14} color={color} on={true} />;
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <g
+      data-testid={`placed-furniture-${item.type}-${item.id}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {renderFurniture()}
+      {editMode && hovered && (
+        <g
+          onClick={(e) => { e.stopPropagation(); onDelete(); }}
+          className="cursor-pointer"
+        >
+          <circle cx={item.x + 15} cy={item.y - 15} r={8} fill="#ef4444" opacity={0.9} />
+          <line x1={item.x + 12} y1={item.y - 18} x2={item.x + 18} y2={item.y - 12} stroke="white" strokeWidth={1.5} strokeLinecap="round" />
+          <line x1={item.x + 18} y1={item.y - 18} x2={item.x + 12} y2={item.y - 12} stroke="white" strokeWidth={1.5} strokeLinecap="round" />
+        </g>
+      )}
+    </g>
+  );
+}
+
 export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAgent }: RoomMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const prevRooms = useRef<Record<string, RoomType>>({});
   const [movingAgents, setMovingAgents] = useState<Set<string>>(new Set());
+  const [editMode, setEditMode] = useState(false);
+  const [selectedFurnitureType, setSelectedFurnitureType] = useState<string | null>(null);
+  const [customFurniture, setCustomFurniture] = useState<CustomFurniture[]>(loadCustomFurniture);
+
+  useEffect(() => {
+    saveCustomFurniture(customFurniture);
+  }, [customFurniture]);
 
   useEffect(() => {
     const updateScale = () => {
@@ -532,6 +618,36 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
     return set;
   }, [agents]);
 
+  const handleSvgClick = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    if (!editMode || !selectedFurnitureType) return;
+    const svg = e.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    const svgX = ((e.clientX - rect.left) / rect.width) * MAP_W;
+    const svgY = ((e.clientY - rect.top) / rect.height) * MAP_H;
+
+    const colors = ['#06b6d4', '#8b5cf6', '#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#6366f1'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+
+    const newItem: CustomFurniture = {
+      id: `cf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type: selectedFurnitureType,
+      x: Math.round(svgX),
+      y: Math.round(svgY),
+      color,
+    };
+
+    setCustomFurniture(prev => [...prev, newItem]);
+  }, [editMode, selectedFurnitureType]);
+
+  const handleDeleteFurniture = useCallback((id: string) => {
+    setCustomFurniture(prev => prev.filter(f => f.id !== id));
+  }, []);
+
+  const handleResetLayout = useCallback(() => {
+    setCustomFurniture([]);
+    localStorage.removeItem(STORAGE_KEY);
+  }, []);
+
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden" data-testid="room-map">
       <div className="px-3 py-2 border-b border-border/50 flex items-center gap-1.5 bg-card/30">
@@ -542,11 +658,56 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
           Command Center
         </span>
         <div className="flex-1" />
+        <Button
+          size="icon"
+          variant={editMode ? 'default' : 'ghost'}
+          onClick={() => {
+            setEditMode(prev => !prev);
+            if (editMode) setSelectedFurnitureType(null);
+          }}
+          data-testid="button-edit-mode"
+        >
+          <Pencil className="w-3.5 h-3.5" />
+        </Button>
         <motion.div className="flex items-center gap-1" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 2, repeat: Infinity }}>
           <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
           <span className="text-[9px] text-cyan-400/70 font-mono tracking-wider">LIVE</span>
         </motion.div>
       </div>
+
+      {editMode && (
+        <div className="px-3 py-2 border-b border-border/50 bg-card/50 flex items-center gap-2 flex-wrap" data-testid="furniture-toolbar">
+          <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mr-1">Place:</span>
+          {FURNITURE_TYPES.map(ft => {
+            const Icon = ft.icon;
+            const isActive = selectedFurnitureType === ft.type;
+            return (
+              <Button
+                key={ft.type}
+                size="sm"
+                variant={isActive ? 'default' : 'outline'}
+                onClick={() => setSelectedFurnitureType(isActive ? null : ft.type)}
+                data-testid={`button-place-${ft.type}`}
+                className="gap-1 text-[10px]"
+              >
+                <Icon className="w-3 h-3" />
+                {ft.label}
+              </Button>
+            );
+          })}
+          <div className="flex-1" />
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={handleResetLayout}
+            data-testid="button-reset-layout"
+            className="gap-1 text-[10px] text-destructive"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Reset Layout
+          </Button>
+        </div>
+      )}
 
       <div
         ref={containerRef}
@@ -556,11 +717,21 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
         <svg
           width={MAP_W} height={MAP_H}
           viewBox={`0 0 ${MAP_W} ${MAP_H}`}
-          style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
+          style={{ transform: `scale(${scale})`, transformOrigin: 'center center', cursor: editMode && selectedFurnitureType ? 'crosshair' : 'default' }}
           className="select-none"
+          onClick={handleSvgClick}
         >
           <OfficeFloor />
           <OfficeEnvironment activeRooms={activeRooms} />
+
+          {customFurniture.map(item => (
+            <PlacedFurniture
+              key={item.id}
+              item={item}
+              editMode={editMode}
+              onDelete={() => handleDeleteFurniture(item.id)}
+            />
+          ))}
 
           {STATIONS.map(s => (
             <rect
@@ -571,7 +742,7 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
               height={s.id === 'planner' || s.id === 'research' || s.id === 'coding' ? 170 : s.id === 'review' ? 150 : 180}
               fill="transparent"
               className="cursor-pointer"
-              onClick={() => onSelectRoom(s.id)}
+              onClick={(e) => { if (!editMode) onSelectRoom(s.id); }}
               data-testid={`button-room-${s.id}`}
             />
           ))}

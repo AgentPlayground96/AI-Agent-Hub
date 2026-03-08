@@ -29,9 +29,16 @@ export default function Home() {
     reset,
     setSpeed,
     selectItem,
+    startIdleWander,
+    stopIdleWander,
   } = useSimulation();
 
   const hasAutoStarted = useRef(false);
+
+  useEffect(() => {
+    startIdleWander();
+    return () => stopIdleWander();
+  }, [startIdleWander, stopIdleWander]);
 
   useEffect(() => {
     if (!hasAutoStarted.current && systemStatus === 'idle') {
@@ -46,13 +53,15 @@ export default function Home() {
 
   useEffect(() => {
     if (systemStatus === 'completed') {
+      startIdleWander();
       const timer = setTimeout(() => {
+        stopIdleWander();
         const randomTask = DEMO_TASKS[Math.floor(Math.random() * DEMO_TASKS.length)];
         submitTask(randomTask);
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [systemStatus, submitTask]);
+  }, [systemStatus, submitTask, startIdleWander, stopIdleWander]);
 
   return (
     <div className="flex flex-col h-screen bg-background" data-testid="home-page">

@@ -224,6 +224,13 @@ function generateSteps(taskName: string): { subtasks: SubTask[]; steps: Simulati
   return { subtasks, steps };
 }
 
+const ALL_ROOMS: RoomType[] = ['planner', 'research', 'coding', 'testing', 'review', 'memory', 'communication'];
+
+function pickRandomRoom(currentRoom: RoomType): RoomType {
+  const others = ALL_ROOMS.filter(r => r !== currentRoom);
+  return others[Math.floor(Math.random() * others.length)];
+}
+
 export function useSimulation() {
   const [agents, setAgents] = useState<Agent[]>(INITIAL_AGENTS);
   const [currentTask, setCurrentTask] = useState<Task | null>(null);
@@ -238,6 +245,8 @@ export function useSimulation() {
   const stepIndexRef = useRef(0);
   const stepsRef = useRef<SimulationStep[]>([]);
   const resolveWaitRef = useRef<(() => void) | null>(null);
+  const wanderIntervalsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const isWanderingRef = useRef(false);
 
   useEffect(() => {
     speedRef.current = speed;
@@ -317,6 +326,9 @@ export function useSimulation() {
   }, [executeStep]);
 
   const submitTask = useCallback((taskDescription: string) => {
+    isWanderingRef.current = false;
+    wanderIntervalsRef.current.forEach(clearTimeout);
+    wanderIntervalsRef.current = [];
     clearTimeouts();
     setEvents([]);
     setAgents(INITIAL_AGENTS);
@@ -374,6 +386,58 @@ export function useSimulation() {
     setSelectedItem(item);
   }, []);
 
+  const stopIdleWander = useCallback(() => {
+    isWanderingRef.current = false;
+    wanderIntervalsRef.current.forEach(clearTimeout);
+    wanderIntervalsRef.current = [];
+  }, []);
+
+  const startIdleWander = useCallback(() => {
+    stopIdleWander();
+    isWanderingRef.current = true;
+
+    const wanderAgent = (agentId: string, agentIndex: number) => {
+      const initialDelay = agentIndex * 1500 + Math.random() * 2000;
+
+      const scheduleNext = () => {
+        if (!isWanderingRef.current) return;
+
+        const moveDelay = 3000 + Math.random() * 2000;
+        const pauseDelay = 2000 + Math.random() * 2000;
+
+        const moveTimeout = setTimeout(() => {
+          if (!isWanderingRef.current) return;
+
+          setAgents(prev =>
+            prev.map(a => {
+              if (a.id !== agentId) return a;
+              if (a.status !== 'idle') return a;
+              return { ...a, currentRoom: pickRandomRoom(a.currentRoom) };
+            })
+          );
+
+          const pauseTimeout = setTimeout(() => {
+            if (!isWanderingRef.current) return;
+            scheduleNext();
+          }, pauseDelay);
+          wanderIntervalsRef.current.push(pauseTimeout);
+        }, moveDelay);
+
+        wanderIntervalsRef.current.push(moveTimeout);
+      };
+
+      const startTimeout = setTimeout(() => {
+        if (!isWanderingRef.current) return;
+        scheduleNext();
+      }, initialDelay);
+      wanderIntervalsRef.current.push(startTimeout);
+    };
+
+    INITIAL_AGENTS.forEach((agent, index) => {
+      wanderAgent(agent.id, index);
+    });
+  }, [stopIdleWander]);
+
   return {
     agents,
     currentTask,
@@ -387,5 +451,7 @@ export function useSimulation() {
     reset,
     setSpeed,
     selectItem,
+    startIdleWander,
+    stopIdleWander,
   };
 }
