@@ -1,11 +1,6 @@
-import { useRef, useEffect, useState, useMemo } from 'react';
+import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Brain, Search, Code, TestTube, ClipboardCheck,
-  Cpu, Monitor, BookOpen,
-  Server, MessageCircle, Microscope,
-  Lightbulb, Eye, Keyboard, Users, Clock, AlertTriangle, CheckCircle, FileText
-} from 'lucide-react';
+import { Monitor } from 'lucide-react';
 import type { Agent, SelectedItem, RoomType } from '@/lib/types';
 
 interface RoomMapProps {
@@ -20,362 +15,398 @@ interface StationDef {
   x: number;
   y: number;
   label: string;
-  icon: typeof Brain;
   color: string;
-  furniture: 'desk' | 'library' | 'terminal' | 'lab' | 'server' | 'screens' | 'review';
 }
 
 const STATIONS: StationDef[] = [
-  { id: 'planner', x: 130, y: 90, label: 'Planning', icon: Brain, color: '#06b6d4', furniture: 'desk' },
-  { id: 'research', x: 430, y: 90, label: 'Research', icon: BookOpen, color: '#8b5cf6', furniture: 'library' },
-  { id: 'coding', x: 730, y: 90, label: 'Coding', icon: Monitor, color: '#10b981', furniture: 'terminal' },
-  { id: 'communication', x: 130, y: 340, label: 'Comms', icon: MessageCircle, color: '#6366f1', furniture: 'screens' },
-  { id: 'memory', x: 430, y: 340, label: 'Memory', icon: Server, color: '#3b82f6', furniture: 'server' },
-  { id: 'testing', x: 730, y: 340, label: 'Testing', icon: Microscope, color: '#f59e0b', furniture: 'lab' },
-  { id: 'review', x: 430, y: 530, label: 'Review', icon: ClipboardCheck, color: '#f43f5e', furniture: 'review' },
+  { id: 'planner', x: 140, y: 120, label: 'Planning Room', color: '#06b6d4' },
+  { id: 'research', x: 460, y: 120, label: 'Research Lab', color: '#8b5cf6' },
+  { id: 'coding', x: 780, y: 120, label: 'Dev Station', color: '#10b981' },
+  { id: 'communication', x: 140, y: 370, label: 'Comms Center', color: '#6366f1' },
+  { id: 'memory', x: 460, y: 370, label: 'Data Vault', color: '#3b82f6' },
+  { id: 'testing', x: 780, y: 370, label: 'Test Bay', color: '#f59e0b' },
+  { id: 'review', x: 460, y: 570, label: 'Review Deck', color: '#f43f5e' },
 ];
 
-const MAP_W = 920;
-const MAP_H = 650;
-
-const AGENT_ICONS: Record<string, typeof Brain> = {
-  nova: Brain,
-  atlas: Search,
-  forge: Code,
-  sentinel: TestTube,
-  oracle: ClipboardCheck,
-};
-
-const STATUS_ICONS: Record<string, typeof Brain | null> = {
-  idle: null,
-  thinking: Lightbulb,
-  researching: Eye,
-  coding: Keyboard,
-  collaborating: Users,
-  waiting: Clock,
-  error: AlertTriangle,
-  success: CheckCircle,
-  reporting: FileText,
-};
+const MAP_W = 960;
+const MAP_H = 700;
 
 function getStationPos(roomId: RoomType) {
-  const station = STATIONS.find(s => s.id === roomId);
-  return station ? { x: station.x, y: station.y } : { x: 430, y: 300 };
+  const s = STATIONS.find(st => st.id === roomId);
+  return s ? { x: s.x, y: s.y } : { x: 460, y: 370 };
 }
 
-function FurnitureDesk({ x, y, color }: { x: number; y: number; color: string }) {
+function OfficeFloor() {
+  const tiles = [];
+  const TILE = 32;
+  for (let r = 0; r < MAP_H / TILE; r++) {
+    for (let c = 0; c < MAP_W / TILE; c++) {
+      const shade = (r + c) % 2 === 0 ? '0.012' : '0.018';
+      tiles.push(
+        <rect
+          key={`${r}-${c}`}
+          x={c * TILE} y={r * TILE}
+          width={TILE} height={TILE}
+          fill={`rgba(148,163,184,${shade})`}
+          stroke="rgba(148,163,184,0.03)"
+          strokeWidth={0.5}
+        />
+      );
+    }
+  }
+  return <g>{tiles}</g>;
+}
+
+function Desk({ x, y, w, h, color, facing }: { x: number; y: number; w: number; h: number; color: string; facing: 'up' | 'down' }) {
+  const legH = 3;
   return (
     <g>
-      <rect x={x - 50} y={y - 25} width={100} height={50} rx={4} fill={color + '08'} stroke={color + '25'} strokeWidth={1} />
-      <rect x={x - 40} y={y - 18} width={30} height={20} rx={2} fill={color + '12'} stroke={color + '30'} strokeWidth={0.5} />
-      <rect x={x + 5} y={y - 15} width={20} height={12} rx={1} fill={color + '15'} stroke={color + '20'} strokeWidth={0.5} />
-      <line x1={x - 35} y1={y + 8} x2={x - 15} y2={y + 8} stroke={color + '20'} strokeWidth={0.5} />
-      <line x1={x - 35} y1={y + 14} x2={x - 25} y2={y + 14} stroke={color + '15'} strokeWidth={0.5} />
+      <rect x={x} y={y} width={w} height={h} rx={2} fill="#1e293b" stroke={color + '30'} strokeWidth={0.8} />
+      <rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} rx={1} fill="#0f172a" opacity={0.5} />
+      <rect x={x + 1} y={facing === 'up' ? y + h : y - legH} width={3} height={legH} fill="#334155" />
+      <rect x={x + w - 4} y={facing === 'up' ? y + h : y - legH} width={3} height={legH} fill="#334155" />
     </g>
   );
 }
 
-function FurnitureLibrary({ x, y, color }: { x: number; y: number; color: string }) {
+function ScreenMonitor({ x, y, w, h, color, on }: { x: number; y: number; w: number; h: number; color: string; on: boolean }) {
   return (
     <g>
-      <rect x={x - 50} y={y - 30} width={100} height={55} rx={3} fill={color + '06'} stroke={color + '20'} strokeWidth={1} />
-      {[-30, -18, -6, 6, 18, 30].map((ox, i) => (
-        <rect key={i} x={x + ox - 4} y={y - 22} width={8} height={28} rx={1} fill={color + (10 + i * 3).toString(16)} stroke={color + '18'} strokeWidth={0.3} />
-      ))}
-      <rect x={x - 45} y={y + 12} width={90} height={8} rx={2} fill={color + '0a'} stroke={color + '15'} strokeWidth={0.5} />
+      <rect x={x} y={y} width={w} height={h} rx={1.5} fill="#0f172a" stroke={on ? color + '50' : '#334155'} strokeWidth={0.8} />
+      {on && (
+        <>
+          <rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} rx={1} fill={color + '15'} />
+          {[0, 1, 2, 3].map(i => (
+            <rect key={i} x={x + 4} y={y + 4 + i * 3} width={w * 0.3 + i * 3} height={1.5} rx={0.5} fill={color + '30'} />
+          ))}
+        </>
+      )}
+      <rect x={x + w / 2 - 2} y={y + h} width={4} height={3} fill="#334155" />
+      <rect x={x + w / 2 - 4} y={y + h + 3} width={8} height={1.5} rx={0.5} fill="#334155" />
     </g>
   );
 }
 
-function FurnitureTerminal({ x, y, color }: { x: number; y: number; color: string }) {
+function OfficeChair({ x, y, color }: { x: number; y: number; color: string }) {
   return (
     <g>
-      <rect x={x - 55} y={y - 28} width={110} height={52} rx={4} fill={color + '08'} stroke={color + '20'} strokeWidth={1} />
-      {[-35, -5, 25].map((ox, i) => (
-        <g key={i}>
-          <rect x={x + ox - 12} y={y - 22} width={24} height={18} rx={2} fill={color + '18'} stroke={color + '35'} strokeWidth={0.5} />
-          <rect x={x + ox - 8} y={y - 19} width={16} height={10} rx={1} fill="#000" opacity={0.3} />
+      <ellipse cx={x} cy={y + 2} rx={7} ry={3} fill="rgba(0,0,0,0.15)" />
+      <circle cx={x} cy={y} r={6} fill={color + '18'} stroke={color + '25'} strokeWidth={0.6} />
+      <circle cx={x} cy={y} r={3} fill={color + '10'} />
+    </g>
+  );
+}
+
+function Bookshelf({ x, y, color }: { x: number; y: number; color: string }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={50} height={60} rx={2} fill="#1e293b" stroke={color + '20'} strokeWidth={0.8} />
+      {[0, 1, 2].map(row => (
+        <g key={row}>
+          <rect x={x + 2} y={y + 4 + row * 19} width={46} height={15} rx={1} fill="#0f172a" />
+          {[0, 1, 2, 3, 4].map(b => (
+            <rect
+              key={b}
+              x={x + 4 + b * 9}
+              y={y + 5 + row * 19}
+              width={7}
+              height={13}
+              rx={0.5}
+              fill={`hsl(${260 + b * 20 + row * 40}, 40%, ${18 + b * 2}%)`}
+              stroke={color + '12'}
+              strokeWidth={0.3}
+            />
+          ))}
         </g>
       ))}
-      <rect x={x - 40} y={y + 4} width={80} height={4} rx={1} fill={color + '10'} />
     </g>
   );
 }
 
-function FurnitureLab({ x, y, color }: { x: number; y: number; color: string }) {
+function ServerRack({ x, y, color }: { x: number; y: number; color: string }) {
   return (
     <g>
-      <rect x={x - 50} y={y - 25} width={100} height={50} rx={4} fill={color + '08'} stroke={color + '20'} strokeWidth={1} />
-      <circle cx={x - 25} cy={y - 5} r={8} fill={color + '10'} stroke={color + '25'} strokeWidth={0.5} />
-      <circle cx={x + 5} cy={y - 8} r={6} fill={color + '15'} stroke={color + '20'} strokeWidth={0.5} />
-      <rect x={x + 20} y={y - 15} width={18} height={22} rx={2} fill={color + '12'} stroke={color + '25'} strokeWidth={0.5} />
-      <line x1={x - 20} y1={y + 12} x2={x + 30} y2={y + 12} stroke={color + '18'} strokeWidth={0.5} strokeDasharray="3 3" />
-    </g>
-  );
-}
-
-function FurnitureServer({ x, y, color }: { x: number; y: number; color: string }) {
-  return (
-    <g>
-      <rect x={x - 30} y={y - 32} width={60} height={58} rx={3} fill={color + '0a'} stroke={color + '25'} strokeWidth={1} />
-      {[-22, -10, 2, 14].map((oy, i) => (
+      <rect x={x} y={y} width={36} height={65} rx={2} fill="#1e293b" stroke={color + '25'} strokeWidth={0.8} />
+      {[0, 1, 2, 3, 4].map(i => (
         <g key={i}>
-          <rect x={x - 22} y={y + oy} width={44} height={8} rx={1} fill={color + '12'} stroke={color + '20'} strokeWidth={0.3} />
-          <circle cx={x + 16} cy={y + oy + 4} r={1.5} fill={color + '60'} />
-        </g>
-      ))}
-    </g>
-  );
-}
-
-function FurnitureScreens({ x, y, color }: { x: number; y: number; color: string }) {
-  return (
-    <g>
-      <rect x={x - 50} y={y - 25} width={100} height={48} rx={4} fill={color + '08'} stroke={color + '20'} strokeWidth={1} />
-      <rect x={x - 38} y={y - 18} width={35} height={24} rx={2} fill={color + '15'} stroke={color + '30'} strokeWidth={0.5} />
-      <rect x={x + 5} y={y - 18} width={35} height={24} rx={2} fill={color + '12'} stroke={color + '25'} strokeWidth={0.5} />
-      {[0, 6, 12].map((oy, i) => (
-        <line key={i} x1={x - 32} y1={y - 12 + oy} x2={x - 12} y2={y - 12 + oy} stroke={color + '25'} strokeWidth={0.5} />
-      ))}
-    </g>
-  );
-}
-
-function FurnitureReview({ x, y, color }: { x: number; y: number; color: string }) {
-  return (
-    <g>
-      <rect x={x - 45} y={y - 22} width={90} height={44} rx={4} fill={color + '08'} stroke={color + '20'} strokeWidth={1} />
-      <rect x={x - 35} y={y - 16} width={28} height={20} rx={2} fill={color + '14'} stroke={color + '28'} strokeWidth={0.5} />
-      <rect x={x + 5} y={y - 14} width={30} height={14} rx={2} fill={color + '10'} stroke={color + '18'} strokeWidth={0.5} />
-      <circle cx={x + 20} cy={y + 8} r={4} fill="none" stroke={color + '30'} strokeWidth={0.5} />
-      <path d={`M${x + 22} ${y + 10} l3 3`} stroke={color + '30'} strokeWidth={0.5} />
-    </g>
-  );
-}
-
-const FURNITURE_MAP: Record<string, typeof FurnitureDesk> = {
-  desk: FurnitureDesk,
-  library: FurnitureLibrary,
-  terminal: FurnitureTerminal,
-  lab: FurnitureLab,
-  server: FurnitureServer,
-  screens: FurnitureScreens,
-  review: FurnitureReview,
-};
-
-function FloorGrid() {
-  const lines = [];
-  for (let x = 0; x <= MAP_W; x += 40) {
-    lines.push(<line key={`v${x}`} x1={x} y1={0} x2={x} y2={MAP_H} stroke="rgba(6,182,212,0.04)" strokeWidth={0.5} />);
-  }
-  for (let y = 0; y <= MAP_H; y += 40) {
-    lines.push(<line key={`h${y}`} x1={0} y1={y} x2={MAP_W} y2={y} stroke="rgba(6,182,212,0.04)" strokeWidth={0.5} />);
-  }
-  return <g>{lines}</g>;
-}
-
-function ConnectionPaths() {
-  const paths = [
-    { from: 'planner', to: 'research' },
-    { from: 'research', to: 'coding' },
-    { from: 'planner', to: 'communication' },
-    { from: 'research', to: 'memory' },
-    { from: 'coding', to: 'testing' },
-    { from: 'communication', to: 'memory' },
-    { from: 'memory', to: 'testing' },
-    { from: 'memory', to: 'review' },
-    { from: 'testing', to: 'review' },
-  ];
-
-  return (
-    <g>
-      {paths.map(({ from, to }, i) => {
-        const a = getStationPos(from as RoomType);
-        const b = getStationPos(to as RoomType);
-        return (
-          <line
-            key={i}
-            x1={a.x} y1={a.y}
-            x2={b.x} y2={b.y}
-            stroke="rgba(100,116,139,0.08)"
-            strokeWidth={1}
-            strokeDasharray="6 6"
+          <rect x={x + 3} y={y + 4 + i * 12} width={30} height={9} rx={1} fill="#0f172a" stroke={color + '15'} strokeWidth={0.3} />
+          <motion.circle
+            cx={x + 28} cy={y + 8 + i * 12} r={1.5}
+            fill={color}
+            animate={{ opacity: [0.3, 1, 0.3] }}
+            transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.3 }}
           />
-        );
-      })}
+          <rect x={x + 6} y={y + 7 + i * 12} width={12} height={2} rx={0.5} fill={color + '15'} />
+        </g>
+      ))}
     </g>
   );
 }
 
-function WalkingAgent({
+function Plant({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <rect x={x - 5} y={y + 8} width={10} height={12} rx={2} fill="#292524" stroke="#44403c" strokeWidth={0.5} />
+      <ellipse cx={x} cy={y + 8} rx={6} ry={4} fill="#166534" />
+      <ellipse cx={x - 3} cy={y + 4} rx={4} ry={5} fill="#15803d" />
+      <ellipse cx={x + 3} cy={y + 3} rx={4} ry={5} fill="#166534" />
+      <ellipse cx={x} cy={y} rx={3} ry={4} fill="#22c55e" opacity={0.4} />
+    </g>
+  );
+}
+
+function Whiteboard({ x, y, color }: { x: number; y: number; color: string }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={60} height={40} rx={2} fill="#f8fafc" opacity={0.06} stroke={color + '20'} strokeWidth={0.8} />
+      <rect x={x + 4} y={y + 4} width={52} height={32} rx={1} fill="rgba(255,255,255,0.03)" />
+      {[0, 1, 2].map(i => (
+        <rect key={i} x={x + 8} y={y + 8 + i * 8} width={30 - i * 6} height={2} rx={1} fill={color + '20'} />
+      ))}
+      <rect x={x + 8} y={y + 28} width={20} height={5} rx={1} fill={color + '10'} stroke={color + '15'} strokeWidth={0.3} />
+    </g>
+  );
+}
+
+function WallSegment({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
+  return (
+    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(148,163,184,0.08)" strokeWidth={2} />
+  );
+}
+
+function RoomArea({ x, y, w, h, color, active }: { x: number; y: number; w: number; h: number; color: string; active: boolean }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx={6} fill={active ? color + '04' : 'rgba(15,23,42,0.3)'} stroke={active ? color + '18' : 'rgba(148,163,184,0.06)'} strokeWidth={active ? 1 : 0.5} strokeDasharray={active ? '' : '4 4'} />
+      {active && (
+        <motion.rect
+          x={x} y={y} width={w} height={h} rx={6}
+          fill="none"
+          stroke={color + '10'}
+          strokeWidth={1}
+          animate={{ opacity: [0.3, 0.6, 0.3] }}
+          transition={{ duration: 2, repeat: Infinity }}
+        />
+      )}
+    </g>
+  );
+}
+
+function OfficeEnvironment({ activeRooms }: { activeRooms: Set<string> }) {
+  return (
+    <g>
+      <RoomArea x={50} y={50} w={220} h={170} color="#06b6d4" active={activeRooms.has('planner')} />
+      <RoomArea x={330} y={50} w={260} h={170} color="#8b5cf6" active={activeRooms.has('research')} />
+      <RoomArea x={650} y={50} w={260} h={170} color="#10b981" active={activeRooms.has('coding')} />
+      <RoomArea x={50} y={280} w={220} h={180} color="#6366f1" active={activeRooms.has('communication')} />
+      <RoomArea x={330} y={280} w={260} h={180} color="#3b82f6" active={activeRooms.has('memory')} />
+      <RoomArea x={650} y={280} w={260} h={180} color="#f59e0b" active={activeRooms.has('testing')} />
+      <RoomArea x={330} y={500} w={260} h={150} color="#f43f5e" active={activeRooms.has('review')} />
+
+      <WallSegment x1={50} y1={240} x2={270} y2={240} />
+      <WallSegment x1={330} y1={240} x2={590} y2={240} />
+      <WallSegment x1={650} y1={240} x2={910} y2={240} />
+      <WallSegment x1={300} y1={50} x2={300} y2={460} />
+      <WallSegment x1={620} y1={50} x2={620} y2={460} />
+
+      <Desk x={90} y={90} w={80} h={30} color="#06b6d4" facing="down" />
+      <ScreenMonitor x={105} y={78} w={20} h={14} color="#06b6d4" on={activeRooms.has('planner')} />
+      <ScreenMonitor x={135} y={78} w={20} h={14} color="#06b6d4" on={activeRooms.has('planner')} />
+      <OfficeChair x={115} y={140} color="#06b6d4" />
+      <OfficeChair x={155} y={140} color="#06b6d4" />
+      <Whiteboard x={190} y={60} color="#06b6d4" />
+
+      <Bookshelf x={360} y={65} color="#8b5cf6" />
+      <Bookshelf x={420} y={65} color="#8b5cf6" />
+      <Desk x={370} y={140} w={90} h={28} color="#8b5cf6" facing="down" />
+      <ScreenMonitor x={390} y={128} w={18} h={13} color="#8b5cf6" on={activeRooms.has('research')} />
+      <ScreenMonitor x={420} y={128} w={18} h={13} color="#8b5cf6" on={activeRooms.has('research')} />
+      <OfficeChair x={400} y={185} color="#8b5cf6" />
+      <OfficeChair x={440} y={185} color="#8b5cf6" />
+      <Plant x={550} y={80} />
+
+      <Desk x={680} y={85} w={70} h={28} color="#10b981" facing="down" />
+      <Desk x={760} y={85} w={70} h={28} color="#10b981" facing="down" />
+      <ScreenMonitor x={690} y={72} w={20} h={14} color="#10b981" on={activeRooms.has('coding')} />
+      <ScreenMonitor x={715} y={72} w={20} h={14} color="#10b981" on={activeRooms.has('coding')} />
+      <ScreenMonitor x={770} y={72} w={20} h={14} color="#10b981" on={activeRooms.has('coding')} />
+      <ScreenMonitor x={795} y={72} w={20} h={14} color="#10b981" on={activeRooms.has('coding')} />
+      <OfficeChair x={715} y={130} color="#10b981" />
+      <OfficeChair x={795} y={130} color="#10b981" />
+      <OfficeChair x={755} y={170} color="#10b981" />
+      <Plant x={870} y={60} />
+
+      <Desk x={80} y={320} w={70} h={28} color="#6366f1" facing="down" />
+      <ScreenMonitor x={90} y={308} w={22} h={14} color="#6366f1" on={activeRooms.has('communication')} />
+      <ScreenMonitor x={120} y={308} w={22} h={14} color="#6366f1" on={activeRooms.has('communication')} />
+      <Desk x={170} y={320} w={70} h={28} color="#6366f1" facing="down" />
+      <ScreenMonitor x={180} y={308} w={22} h={14} color="#6366f1" on={activeRooms.has('communication')} />
+      <OfficeChair x={115} y={370} color="#6366f1" />
+      <OfficeChair x={205} y={370} color="#6366f1" />
+      <Plant x={250} y={420} />
+
+      <ServerRack x={370} y={300} color="#3b82f6" />
+      <ServerRack x={420} y={300} color="#3b82f6" />
+      <ServerRack x={470} y={300} color="#3b82f6" />
+      <Desk x={380} y={390} w={90} h={28} color="#3b82f6" facing="down" />
+      <ScreenMonitor x={400} y={378} w={18} h={13} color="#3b82f6" on={activeRooms.has('memory')} />
+      <ScreenMonitor x={430} y={378} w={18} h={13} color="#3b82f6" on={activeRooms.has('memory')} />
+      <OfficeChair x={425} y={435} color="#3b82f6" />
+
+      <Desk x={680} y={310} w={90} h={28} color="#f59e0b" facing="down" />
+      <ScreenMonitor x={690} y={298} w={18} h={13} color="#f59e0b" on={activeRooms.has('testing')} />
+      <ScreenMonitor x={720} y={298} w={18} h={13} color="#f59e0b" on={activeRooms.has('testing')} />
+      <Desk x={790} y={310} w={60} h={28} color="#f59e0b" facing="down" />
+      <ScreenMonitor x={800} y={298} w={18} h={13} color="#f59e0b" on={activeRooms.has('testing')} />
+      <OfficeChair x={725} y={355} color="#f59e0b" />
+      <OfficeChair x={820} y={355} color="#f59e0b" />
+      <Whiteboard x={700} y={400} color="#f59e0b" />
+      <Plant x={870} y={290} />
+
+      <Desk x={370} y={530} w={90} h={28} color="#f43f5e" facing="down" />
+      <ScreenMonitor x={390} y={518} w={20} h={14} color="#f43f5e" on={activeRooms.has('review')} />
+      <ScreenMonitor x={420} y={518} w={20} h={14} color="#f43f5e" on={activeRooms.has('review')} />
+      <OfficeChair x={400} y={575} color="#f43f5e" />
+      <OfficeChair x={450} y={575} color="#f43f5e" />
+      <Whiteboard x={490} y={520} color="#f43f5e" />
+      <Plant x={560} y={600} />
+      <Plant x={350} y={610} />
+
+      {STATIONS.map(s => (
+        <text
+          key={s.id}
+          x={s.id === 'planner' ? 160 : s.id === 'communication' ? 160 : s.x}
+          y={s.id === 'review' ? 510 : s.y < 300 ? 58 : 290}
+          textAnchor="middle"
+          fontSize={9}
+          fontWeight="500"
+          letterSpacing="0.1em"
+          fill={s.color + '60'}
+          className="select-none uppercase"
+          data-testid={`text-room-name-${s.id}`}
+        >
+          {s.label}
+        </text>
+      ))}
+    </g>
+  );
+}
+
+function HumanCharacter({
   agent,
   targetPos,
   isSelected,
+  isMoving,
   onClick,
 }: {
   agent: Agent;
   targetPos: { x: number; y: number };
   isSelected: boolean;
+  isMoving: boolean;
   onClick: () => void;
 }) {
-  const Icon = AGENT_ICONS[agent.id] || Cpu;
   const isActive = agent.status !== 'idle';
-  const StatusIcon = STATUS_ICONS[agent.status] || null;
-  const codingWidths = useMemo(() => [12, 18, 8, 22], []);
+
   const agentOffset = useMemo(() => {
     const offsets: Record<string, { dx: number; dy: number }> = {
-      nova: { dx: -30, dy: 40 },
-      atlas: { dx: 30, dy: 40 },
-      forge: { dx: 0, dy: 50 },
-      sentinel: { dx: -25, dy: 45 },
-      oracle: { dx: 25, dy: 45 },
+      nova: { dx: -15, dy: 45 },
+      atlas: { dx: 25, dy: 45 },
+      forge: { dx: 5, dy: 55 },
+      sentinel: { dx: -25, dy: 50 },
+      oracle: { dx: 15, dy: 50 },
     };
-    return offsets[agent.id] || { dx: 0, dy: 40 };
+    return offsets[agent.id] || { dx: 0, dy: 45 };
   }, [agent.id]);
 
-  const finalX = targetPos.x + agentOffset.dx;
-  const finalY = targetPos.y + agentOffset.dy;
+  const fx = targetPos.x + agentOffset.dx;
+  const fy = targetPos.y + agentOffset.dy;
+
+  const skinTone = '#d4a574';
+  const hairColor = agent.id === 'nova' ? '#1e1b4b' : agent.id === 'atlas' ? '#92400e' : agent.id === 'forge' ? '#1c1917' : agent.id === 'sentinel' ? '#581c87' : '#1e3a5f';
 
   return (
     <motion.g
-      animate={{ x: finalX, y: finalY }}
-      transition={{
-        type: 'spring',
-        stiffness: 40,
-        damping: 12,
-        mass: 1.2,
-      }}
+      animate={{ x: fx, y: fy }}
+      transition={{ type: 'spring', stiffness: 30, damping: 10, mass: 1.5 }}
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       className="cursor-pointer"
       data-testid={`avatar-agent-${agent.id}`}
     >
-      {isActive && (
-        <motion.circle
-          cx={0} cy={0} r={22}
-          fill="none"
-          stroke={agent.color + '30'}
-          strokeWidth={1}
-          animate={{
-            r: [20, 28, 20],
-            opacity: [0.4, 0, 0.4],
-          }}
-          transition={{ duration: 2, repeat: Infinity }}
-        />
-      )}
-
       {isSelected && (
-        <motion.circle
-          cx={0} cy={0} r={24}
+        <motion.ellipse
+          cx={0} cy={22}
+          rx={16} ry={5}
           fill="none"
           stroke={agent.color + '50'}
           strokeWidth={1.5}
-          strokeDasharray="4 4"
-          animate={{ rotate: 360 }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+          strokeDasharray="3 3"
+          animate={{ opacity: [0.4, 0.8, 0.4] }}
+          transition={{ duration: 1.5, repeat: Infinity }}
         />
       )}
 
-      <circle
-        cx={0} cy={8}
-        r={4}
-        fill={agent.color + '15'}
-        className="agent-shadow"
-      />
+      <ellipse cx={0} cy={22} rx={10} ry={4} fill="rgba(0,0,0,0.2)" />
 
-      <motion.circle
-        cx={0} cy={0}
-        r={16}
-        fill={isActive ? agent.color + '25' : agent.color + '12'}
-        stroke={isActive ? agent.color + '70' : agent.color + '30'}
-        strokeWidth={isActive ? 2 : 1}
-        animate={isActive ? {
-          filter: [`drop-shadow(0 0 4px ${agent.color}40)`, `drop-shadow(0 0 12px ${agent.color}60)`, `drop-shadow(0 0 4px ${agent.color}40)`],
-        } : {}}
-        transition={{ duration: 2, repeat: Infinity }}
-      />
-
-      <foreignObject x={-8} y={-8} width={16} height={16}>
-        <div className="flex items-center justify-center w-full h-full">
-          <Icon className="w-4 h-4" style={{ color: agent.color }} />
-        </div>
-      </foreignObject>
-
-      {StatusIcon && (
-        <motion.g
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <circle cx={14} cy={-12} r={7} fill="rgba(0,0,0,0.6)" stroke={agent.color + '40'} strokeWidth={0.5} />
-          <foreignObject x={10 - 4} y={-12 - 4} width={8} height={8}>
-            <div className="flex items-center justify-center w-full h-full">
-              <StatusIcon className="w-[7px] h-[7px]" style={{ color: agent.color }} />
-            </div>
-          </foreignObject>
+      <motion.g animate={isMoving ? { y: [0, -2, 0, -2, 0] } : { y: 0 }} transition={isMoving ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut' } : {}}>
+        <motion.g animate={isMoving ? { rotate: [-8, 8, -8] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '16px' }}>
+          <rect x={-10} y={13} width={4} height={8} rx={1.5} fill={agent.color + 'cc'} />
         </motion.g>
-      )}
+        <motion.g animate={isMoving ? { rotate: [8, -8, 8] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '16px' }}>
+          <rect x={6} y={13} width={4} height={8} rx={1.5} fill={agent.color + 'cc'} />
+        </motion.g>
 
-      <text
-        x={0}
-        y={28}
-        textAnchor="middle"
-        fontSize={9}
-        fontWeight="600"
-        fill={agent.color}
-        className="select-none"
-      >
+        <motion.g animate={isMoving ? { rotate: [6, -6, 6] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '10px' }}>
+          <rect x={-4} y={14} width={3.5} height={9} rx={1.5} fill={agent.color} />
+        </motion.g>
+        <motion.g animate={isMoving ? { rotate: [-6, 6, -6] } : { rotate: 0 }} transition={isMoving ? { duration: 0.4, repeat: Infinity } : {}} style={{ originX: '0px', originY: '10px' }}>
+          <rect x={0.5} y={14} width={3.5} height={9} rx={1.5} fill={agent.color} />
+        </motion.g>
+
+        <rect x={-5} y={2} width={10} height={14} rx={3} fill={agent.color} />
+        <rect x={-4} y={3} width={8} height={5} rx={1} fill={agent.color} opacity={0.7} />
+
+        <circle cx={0} cy={-3} r={6} fill={skinTone} />
+        <ellipse cx={0} cy={-7} rx={6.5} ry={4} fill={hairColor} />
+        {agent.id === 'nova' && <rect x={-5} y={-9} width={10} height={3} rx={1} fill={hairColor} />}
+        {agent.id === 'atlas' && (
+          <>
+            <rect x={-6} y={-10} width={12} height={4} rx={2} fill={hairColor} />
+            <rect x={-6.5} y={-8} width={3} height={6} rx={1} fill={hairColor} />
+            <rect x={3.5} y={-8} width={3} height={6} rx={1} fill={hairColor} />
+          </>
+        )}
+        {agent.id === 'sentinel' && <rect x={-7} y={-10} width={14} height={3} rx={1.5} fill={hairColor} />}
+
+        <circle cx={-2} cy={-3} r={0.8} fill="#1e293b" />
+        <circle cx={2} cy={-3} r={0.8} fill="#1e293b" />
+        {agent.status !== 'error' && <line x1={-1} y1={0} x2={1} y2={0} stroke="#1e293b" strokeWidth={0.6} strokeLinecap="round" />}
+        {agent.status === 'error' && <path d="M-1.5 1 L0 0 L1.5 1" stroke="#ef4444" strokeWidth={0.6} fill="none" strokeLinecap="round" />}
+
+        {isActive && (
+          <motion.circle
+            cx={0} cy={-3} r={12}
+            fill="none"
+            stroke={agent.color + '20'}
+            strokeWidth={0.5}
+            animate={{ r: [10, 16, 10], opacity: [0.3, 0, 0.3] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          />
+        )}
+      </motion.g>
+
+      <text x={0} y={30} textAnchor="middle" fontSize={7} fontWeight="600" fill={agent.color} className="select-none">
         {agent.name}
       </text>
 
-      {isActive && agent.currentTask && (
-        <motion.g
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
-          <rect
-            x={-55}
-            y={-38}
-            width={110}
-            height={18}
-            rx={9}
-            fill="rgba(0,0,0,0.7)"
-            stroke={agent.color + '30'}
-            strokeWidth={0.5}
-          />
-          <foreignObject x={-50} y={-37} width={100} height={16}>
-            <div className="text-[8px] text-center leading-[16px] truncate px-1" style={{ color: agent.color + 'cc' }}>
-              {agent.currentTask}
-            </div>
-          </foreignObject>
-        </motion.g>
-      )}
-
-      {isActive && agent.progress > 0 && (
-        <g>
-          <rect x={-16} y={34} width={32} height={3} rx={1.5} fill="rgba(255,255,255,0.05)" />
-          <motion.rect
-            x={-16} y={34}
-            height={3} rx={1.5}
-            fill={agent.color}
-            animate={{ width: (agent.progress / 100) * 32 }}
-            transition={{ duration: 0.3 }}
-          />
-        </g>
-      )}
-
       {agent.status === 'thinking' && (
-        <motion.g
-          animate={{ y: [0, -3, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-        >
+        <motion.g animate={{ y: [0, -2, 0] }} transition={{ duration: 1.5, repeat: Infinity }}>
+          <ellipse cx={10} cy={-18} rx={14} ry={8} fill="rgba(0,0,0,0.5)" stroke={agent.color + '30'} strokeWidth={0.5} />
+          <circle cx={6} cy={-12} r={1.5} fill="rgba(0,0,0,0.3)" />
+          <circle cx={4} cy={-8} r={1} fill="rgba(0,0,0,0.2)" />
           {[0, 1, 2].map(i => (
-            <motion.circle
-              key={i}
-              cx={20 + i * 5}
-              cy={-5}
-              r={1.5}
-              fill={agent.color}
+            <motion.circle key={i} cx={5 + i * 4} cy={-18} r={1.2} fill={agent.color}
               animate={{ opacity: [0.3, 1, 0.3] }}
-              transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.2 }}
+              transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.2 }}
             />
           ))}
         </motion.g>
@@ -383,141 +414,109 @@ function WalkingAgent({
 
       {agent.status === 'coding' && (
         <motion.g>
-          {codingWidths.map((w, i) => (
-            <motion.rect
-              key={i}
-              x={20}
-              y={-8 + i * 4}
-              width={w}
-              height={2}
-              rx={1}
-              fill={agent.color + '40'}
-              animate={{ opacity: [0, 0.6, 0], width: [5, w, 5] }}
-              transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.3 }}
+          <rect x={8} y={-22} width={24} height={16} rx={2} fill="rgba(0,0,0,0.6)" stroke={agent.color + '30'} strokeWidth={0.5} />
+          {[0, 1, 2, 3].map(i => (
+            <motion.rect key={i} x={10} y={-20 + i * 3.5} width={[14, 18, 10, 16][i]} height={1.5} rx={0.5} fill={agent.color + '50'}
+              animate={{ opacity: [0.2, 0.8, 0.2] }}
+              transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
             />
           ))}
         </motion.g>
       )}
 
+      {agent.status === 'researching' && (
+        <motion.g animate={{ rotate: [0, 10, -10, 0] }} transition={{ duration: 2, repeat: Infinity }} style={{ originX: '14px', originY: '-14px' }}>
+          <circle cx={14} cy={-14} r={6} fill="none" stroke={agent.color + '60'} strokeWidth={1} />
+          <line x1={18} y1={-10} x2={22} y2={-6} stroke={agent.color + '60'} strokeWidth={1.5} strokeLinecap="round" />
+        </motion.g>
+      )}
+
       {agent.status === 'error' && (
-        <motion.circle
-          cx={12}
-          cy={-12}
-          r={5}
-          fill="#ef4444"
-          animate={{ scale: [1, 1.3, 1], opacity: [1, 0.6, 1] }}
-          transition={{ duration: 0.5, repeat: Infinity }}
-        />
+        <motion.g animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 0.5, repeat: Infinity }}>
+          <circle cx={12} cy={-16} r={6} fill="#ef4444" opacity={0.8} />
+          <text x={12} y={-13} textAnchor="middle" fontSize={8} fontWeight="bold" fill="white">!</text>
+        </motion.g>
+      )}
+
+      {agent.status === 'success' && (
+        <motion.g initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring' }}>
+          <circle cx={12} cy={-16} r={6} fill="#22c55e" opacity={0.8} />
+          <path d="M9 -16 L11 -14 L15 -18" stroke="white" strokeWidth={1.5} fill="none" strokeLinecap="round" />
+        </motion.g>
+      )}
+
+      {agent.status === 'collaborating' && (
+        <motion.g animate={{ y: [0, -2, 0] }} transition={{ duration: 1, repeat: Infinity }}>
+          <rect x={6} y={-22} width={18} height={10} rx={3} fill="rgba(0,0,0,0.5)" stroke={agent.color + '30'} strokeWidth={0.5} />
+          <circle cx={4} cy={-14} r={1} fill="rgba(0,0,0,0.2)" />
+          {[0, 1, 2].map(i => (
+            <rect key={i} x={9} y={-20 + i * 3} width={10 - i * 2} height={1} rx={0.5} fill={agent.color + '50'} />
+          ))}
+        </motion.g>
+      )}
+
+      {isActive && agent.currentTask && (
+        <g>
+          <rect x={-45} y={-34} width={90} height={13} rx={6} fill="rgba(0,0,0,0.7)" stroke={agent.color + '25'} strokeWidth={0.5} />
+          <foreignObject x={-42} y={-34} width={84} height={13}>
+            <div className="text-[6.5px] text-center leading-[13px] truncate px-0.5" style={{ color: agent.color + 'bb' }}>
+              {agent.currentTask}
+            </div>
+          </foreignObject>
+        </g>
+      )}
+
+      {isActive && agent.progress > 0 && (
+        <g>
+          <rect x={-12} y={34} width={24} height={2.5} rx={1.25} fill="rgba(255,255,255,0.05)" />
+          <motion.rect x={-12} y={34} height={2.5} rx={1.25} fill={agent.color}
+            animate={{ width: (agent.progress / 100) * 24 }}
+            transition={{ duration: 0.3 }}
+          />
+        </g>
       )}
     </motion.g>
-  );
-}
-
-function StationNode({
-  station,
-  hasActiveAgents,
-  isSelected,
-  onClick,
-}: {
-  station: StationDef;
-  hasActiveAgents: boolean;
-  isSelected: boolean;
-  onClick: () => void;
-}) {
-  const Furniture = FURNITURE_MAP[station.furniture];
-  const Icon = station.icon;
-
-  return (
-    <g
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className="cursor-pointer"
-      data-testid={`button-room-${station.id}`}
-    >
-      {hasActiveAgents && (
-        <motion.circle
-          cx={station.x}
-          cy={station.y}
-          r={65}
-          fill="none"
-          stroke={station.color + '12'}
-          strokeWidth={1}
-          animate={{
-            r: [60, 70, 60],
-            opacity: [0.3, 0.1, 0.3],
-          }}
-          transition={{ duration: 3, repeat: Infinity }}
-        />
-      )}
-
-      {isSelected && (
-        <motion.rect
-          x={station.x - 62}
-          y={station.y - 42}
-          width={124}
-          height={84}
-          rx={8}
-          fill="none"
-          stroke={station.color + '40'}
-          strokeWidth={1.5}
-          strokeDasharray="6 4"
-          animate={{ opacity: [0.4, 0.8, 0.4] }}
-          transition={{ duration: 2, repeat: Infinity }}
-        />
-      )}
-
-      <Furniture x={station.x} y={station.y} color={station.color} />
-
-      <text
-        x={station.x}
-        y={station.y - 38}
-        textAnchor="middle"
-        fontSize={10}
-        fontWeight="600"
-        fill={station.color + 'bb'}
-        className="select-none"
-        data-testid={`text-room-name-${station.id}`}
-      >
-        {station.label}
-      </text>
-
-      {hasActiveAgents && (
-        <motion.circle
-          cx={station.x + 48}
-          cy={station.y - 35}
-          r={3}
-          fill={station.color}
-          animate={{
-            opacity: [0.5, 1, 0.5],
-            r: [2.5, 3.5, 2.5],
-          }}
-          transition={{ duration: 1.2, repeat: Infinity }}
-          style={{ filter: `drop-shadow(0 0 4px ${station.color})` }}
-        />
-      )}
-    </g>
   );
 }
 
 export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAgent }: RoomMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const prevRooms = useRef<Record<string, RoomType>>({});
+  const [movingAgents, setMovingAgents] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const updateScale = () => {
       if (!containerRef.current) return;
       const { width, height } = containerRef.current.getBoundingClientRect();
-      const sx = width / MAP_W;
-      const sy = height / MAP_H;
-      setScale(Math.min(sx, sy, 1.2));
+      setScale(Math.min(width / MAP_W, height / MAP_H, 1.2));
     };
     updateScale();
-    const resizeObserver = new ResizeObserver(updateScale);
-    if (containerRef.current) resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
+    const ro = new ResizeObserver(updateScale);
+    if (containerRef.current) ro.observe(containerRef.current);
+    return () => ro.disconnect();
   }, []);
 
-  const getAgentsInRoom = (roomId: RoomType) =>
-    agents.filter(a => a.currentRoom === roomId);
+  useEffect(() => {
+    const newMoving = new Set<string>();
+    agents.forEach(a => {
+      if (prevRooms.current[a.id] && prevRooms.current[a.id] !== a.currentRoom) {
+        newMoving.add(a.id);
+      }
+      prevRooms.current[a.id] = a.currentRoom;
+    });
+    if (newMoving.size > 0) {
+      setMovingAgents(newMoving);
+      const timer = setTimeout(() => setMovingAgents(new Set()), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [agents]);
+
+  const activeRooms = useMemo(() => {
+    const set = new Set<string>();
+    agents.forEach(a => { if (a.status !== 'idle') set.add(a.currentRoom); });
+    return set;
+  }, [agents]);
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden" data-testid="room-map">
@@ -529,11 +528,7 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
           Command Center
         </span>
         <div className="flex-1" />
-        <motion.div
-          className="flex items-center gap-1"
-          animate={{ opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 2, repeat: Infinity }}
-        >
+        <motion.div className="flex items-center gap-1" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 2, repeat: Infinity }}>
           <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
           <span className="text-[9px] text-cyan-400/70 font-mono tracking-wider">LIVE</span>
         </motion.div>
@@ -542,57 +537,40 @@ export default function RoomMap({ agents, selectedItem, onSelectRoom, onSelectAg
       <div
         ref={containerRef}
         className="flex-1 overflow-hidden flex items-center justify-center"
-        style={{
-          background: 'radial-gradient(ellipse at 50% 30%, rgba(6,182,212,0.03) 0%, transparent 60%), radial-gradient(ellipse at 50% 80%, rgba(139,92,246,0.02) 0%, transparent 60%), hsl(var(--background))',
-        }}
+        style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(6,182,212,0.02) 0%, transparent 60%), radial-gradient(ellipse at 50% 80%, rgba(139,92,246,0.015) 0%, transparent 60%), hsl(var(--background))' }}
       >
         <svg
-          width={MAP_W}
-          height={MAP_H}
+          width={MAP_W} height={MAP_H}
           viewBox={`0 0 ${MAP_W} ${MAP_H}`}
-          style={{
-            transform: `scale(${scale})`,
-            transformOrigin: 'center center',
-          }}
+          style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
           className="select-none"
         >
-          <defs>
-            <radialGradient id="ambientGlow" cx="50%" cy="40%" r="50%">
-              <stop offset="0%" stopColor="rgba(6,182,212,0.03)" />
-              <stop offset="100%" stopColor="transparent" />
-            </radialGradient>
-            <filter id="softGlow">
-              <feGaussianBlur stdDeviation="2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
+          <OfficeFloor />
+          <OfficeEnvironment activeRooms={activeRooms} />
 
-          <rect width={MAP_W} height={MAP_H} fill="url(#ambientGlow)" />
-
-          <FloorGrid />
-          <ConnectionPaths />
-
-          {STATIONS.map(station => (
-            <StationNode
-              key={station.id}
-              station={station}
-              hasActiveAgents={getAgentsInRoom(station.id).some(a => a.status !== 'idle')}
-              isSelected={selectedItem?.type === 'room' && selectedItem.id === station.id}
-              onClick={() => onSelectRoom(station.id)}
+          {STATIONS.map(s => (
+            <rect
+              key={s.id}
+              x={s.id === 'planner' || s.id === 'communication' ? 50 : s.id === 'coding' || s.id === 'testing' ? 650 : 330}
+              y={s.id === 'planner' || s.id === 'research' || s.id === 'coding' ? 50 : s.id === 'review' ? 500 : 280}
+              width={s.id === 'planner' || s.id === 'communication' ? 220 : 260}
+              height={s.id === 'planner' || s.id === 'research' || s.id === 'coding' ? 170 : s.id === 'review' ? 150 : 180}
+              fill="transparent"
+              className="cursor-pointer"
+              onClick={() => onSelectRoom(s.id)}
+              data-testid={`button-room-${s.id}`}
             />
           ))}
 
           {agents.map(agent => {
             const pos = getStationPos(agent.currentRoom);
             return (
-              <WalkingAgent
+              <HumanCharacter
                 key={agent.id}
                 agent={agent}
                 targetPos={pos}
                 isSelected={selectedItem?.type === 'agent' && selectedItem.id === agent.id}
+                isMoving={movingAgents.has(agent.id)}
                 onClick={() => onSelectAgent(agent.id)}
               />
             );
